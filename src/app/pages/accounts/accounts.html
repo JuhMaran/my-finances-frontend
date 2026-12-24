@@ -1,0 +1,115 @@
+<div class="page-header">
+  <div>
+    <h1>Contas</h1>
+    <p class="sub">Saldos e status de conciliação por instituição.</p>
+  </div>
+
+  <button type="button" class="btn" (click)="openCreateForm()">+ Nova conta</button>
+</div>
+
+<div class="grid">
+  @for (account of accounts(); track account.id) {
+    <div class="card account-card">
+      <div>
+        <div class="card-title-row">
+          <h2>{{ account.name }}</h2>
+          <span
+            class="tag"
+            [class.ouro]="account.type === 'savings' || account.type === 'investment'"
+          >
+            {{ getTypeLabel(account.type) }}
+          </span>
+        </div>
+
+        @if (account.balance !== undefined) {
+          <div class="kpi">{{ account.balance | currency }}</div>
+        }
+
+        @if (account.details) {
+          <p class="sub">{{ account.details }}</p>
+        }
+      </div>
+
+      <div class="card-actions">
+        <button type="button" class="chip" (click)="openEditForm(account)">Editar</button>
+        <button type="button" class="chip remove-btn" (click)="removeAccount(account.id)">
+          Excluir
+        </button>
+      </div>
+    </div>
+  } @empty {
+    <div class="card">
+      <p class="sub">Nenhuma conta cadastrada.</p>
+      <button type="button" class="chip" (click)="resetDemoAccounts()">
+        Restaurar contas de teste
+      </button>
+    </div>
+  }
+</div>
+
+@if (isFormOpen()) {
+  <div class="modal-backdrop" (click)="closeForm()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>
+          @if (editingAccountId()) {
+            Editar conta
+          } @else {
+            Nova conta
+          }
+        </h2>
+        <button type="button" class="close-btn" aria-label="Fechar" (click)="closeForm()">×</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="modal-form">
+        <label class="field">
+          <span>Nome da conta</span>
+          <input type="text" formControlName="name" placeholder="Ex.: Banco Inter — Corrente" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small class="error">Informe o nome da conta (mínimo 2 letras).</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Tipo da conta</span>
+          <select formControlName="type">
+            <option value="checking">Conta Corrente</option>
+            <option value="savings">Poupança</option>
+            <option value="investment">Investimento / Caixinha</option>
+            <option value="other">Outra</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Saldo atual (R$) — opcional</span>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            formControlName="balance"
+            placeholder="Deixe vazio se não quiser exibir KPI"
+          />
+          @if (form.controls.balance.touched && form.controls.balance.invalid) {
+            <small class="error">O saldo não pode ser negativo.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Observação / status — opcional</span>
+          <input type="text" formControlName="details" placeholder="Ex.: Conciliado até hoje" />
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="chip" (click)="closeForm()">Cancelar</button>
+          <button type="submit" class="btn">
+            @if (editingAccountId()) {
+              Salvar alterações
+            } @else {
+              Criar conta
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

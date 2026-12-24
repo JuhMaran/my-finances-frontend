@@ -1,0 +1,68 @@
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+
+    h1,
+    .sub {
+        margin-bottom: 0;
+    }
+}
+
+.filters-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.filter-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.filter-control {
+    padding: 0.45rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--sage-300, #c3cfb6);
+    background: #ffffff;
+    color: var(--ink, #2e3b2b);
+    font: inherit;
+    font-size: 0.875rem;
+}
+
+.actions-cell {
+    text-align: right;
+}
+
+.row-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+.remove-btn:hover {
+    border-color: var(--rose-500, #c98a80);
+    background: var(--rose-100, #f6e6e1);
+    color: var(--ink, #2e3b2b);
+}
+
+.empty-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}

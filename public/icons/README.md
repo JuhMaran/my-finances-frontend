@@ -1,0 +1,50 @@
+# Ícones Minhas Finanças
+
+SVG 24x24, stroke 1.8, cor #46573F. Use com width/height 20 (desktop) ou 24 (mobile).
+
+- adicionar.svg
+- alimentacao.svg
+- arquivo-csv.svg
+- arquivo-imagem.svg
+- arquivo-pdf.svg
+- atividade-fisica.svg
+- beleza.svg
+- beneficio.svg
+- boleto.svg
+- buscar.svg
+- calendario.svg
+- cartao.svg
+- cartao-alimentacao.svg
+- casa.svg
+- compras.svg
+- conciliacao.svg
+- editar.svg
+- educacao.svg
+- entrada.svg
+- excluir.svg
+- exportar.svg
+- financiamento.svg
+- importar.svg
+- imposto-renda.svg
+- inss.svg
+- investimentos.svg
+- lancamentos.svg
+- lazer.svg
+- moradia.svg
+- pet.svg
+- pix.svg
+- plr.svg
+- poupanca.svg
+- reserva.svg
+- saida.svg
+- salario.svg
+- saldo.svg
+- saude.svg
+- scp.svg
+- seguro-desemprego.svg
+- ted.svg
+- transferencia-cc-poupanca.svg
+- transferencia-mesma-titularidade.svg
+- transferencia-outras-contas.svg
+- transporte.svg
+- veiculo.svg

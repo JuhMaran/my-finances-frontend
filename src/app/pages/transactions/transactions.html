@@ -1,0 +1,107 @@
+<div class="page-header">
+  <div>
+    <h1>Lançamentos</h1>
+    <p class="sub">Movimentações financeiras e filtros por tipo, conta e descrição.</p>
+  </div>
+
+  <button type="button" class="btn" (click)="openNewTransactionModal()">+ Novo lançamento</button>
+</div>
+
+<div class="filters-bar">
+  <div class="filter-chips">
+    <button
+      type="button"
+      class="chip"
+      [class.ativo]="activeFilter() === 'all'"
+      (click)="setFilter('all')"
+    >
+      Todos
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.ativo]="activeFilter() === 'income'"
+      (click)="setFilter('income')"
+    >
+      Entradas
+    </button>
+    <button
+      type="button"
+      class="chip"
+      [class.ativo]="activeFilter() === 'expense'"
+      (click)="setFilter('expense')"
+    >
+      Saídas
+    </button>
+  </div>
+
+  <div class="filter-inputs">
+    <input
+      type="search"
+      class="filter-control"
+      placeholder="Buscar por descrição..."
+      [value]="searchTerm()"
+      (input)="onSearchChange($event)"
+    />
+
+    <select
+      class="filter-control"
+      aria-label="Filtrar por conta"
+      [value]="selectedAccount()"
+      (change)="onAccountFilterChange($event)"
+    >
+      <option value="all">Todas as contas</option>
+      @for (accountName of accountFilterOptions(); track accountName) {
+        <option [value]="accountName">{{ accountName }}</option>
+      }
+    </select>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Data</th>
+      <th>Descrição</th>
+      <th>Conta</th>
+      <th>Valor</th>
+      <th class="actions-cell">Ações</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (item of filteredTransactions(); track item.id) {
+      <tr>
+        <td>{{ item.date }}</td>
+        <td>{{ item.description }}</td>
+        <td>{{ item.account }}</td>
+        <td [class.positivo]="item.type === 'income'" [class.negativo]="item.type === 'expense'">
+          {{ item.amount | currency }}
+        </td>
+        <td class="actions-cell">
+          <div class="row-actions">
+            <button type="button" class="chip" (click)="openEditTransactionModal(item)">
+              Editar
+            </button>
+            <button
+              type="button"
+              class="chip remove-btn"
+              [attr.aria-label]="'Excluir lançamento ' + item.description"
+              (click)="removeTransaction(item.id)"
+            >
+              Excluir
+            </button>
+          </div>
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="5">
+          <div class="empty-row">
+            <span class="sub">Nenhum lançamento encontrado para os filtros aplicados.</span>
+            <button type="button" class="chip" (click)="clearFilters()">Limpar filtros</button>
+          </div>
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>

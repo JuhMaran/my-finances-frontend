@@ -1,0 +1,34 @@
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">Minhas Finanças</div>
+    <nav class="nav">
+      <a routerLink="/dashboard" routerLinkActive="ativo">Dashboard</a>
+      <a routerLink="/transactions" routerLinkActive="ativo">Lançamentos</a>
+      <a routerLink="/accounts" routerLinkActive="ativo">Contas</a>
+      <a routerLink="/reserves" routerLinkActive="ativo">Reservas</a>
+      <a routerLink="/financing" routerLinkActive="ativo">Financiamentos</a>
+      <a routerLink="/reconciliation" routerLinkActive="ativo">Conciliação</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <router-outlet />
+  </main>
+</div>
+
+<button class="fab" type="button" aria-label="Novo lançamento" (click)="openNewTransactionModal()">
+  +
+</button>
+
+<nav class="mobile-nav">
+  <a routerLink="/dashboard" routerLinkActive="ativo">Dashboard</a>
+  <a routerLink="/transactions" routerLinkActive="ativo">Lançamentos</a>
+  <a routerLink="/accounts" routerLinkActive="ativo">Contas</a>
+  <a routerLink="/reserves" routerLinkActive="ativo">Reservas</a>
+  <a routerLink="/financing" routerLinkActive="ativo">Financiamentos</a>
+  <a routerLink="/reconciliation" routerLinkActive="ativo">Conciliação</a>
+</nav>
+
+@if (isModalOpen()) {
+  <app-new-transaction-modal />
+}

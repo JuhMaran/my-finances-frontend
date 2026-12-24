@@ -1,0 +1,78 @@
+.file-status {
+    margin-top: 0.75rem;
+}
+
+.pending-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.pending-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.account-select {
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--sage-300, #c3cfb6);
+    background: #ffffff;
+    color: var(--ink, #2e3b2b);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.income-btn:hover {
+    border-color: var(--sage-600, #5c7152);
+    background: var(--sage-100, #eef3e6);
+    color: var(--ink, #2e3b2b);
+}
+
+.expense-btn:hover {
+    border-color: var(--rose-500, #c98a80);
+    background: var(--rose-100, #f6e6e1);
+    color: var(--ink, #2e3b2b);
+}
+
+.empty-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.feedback {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.feedback-success {
+  background: var(--sage-100, #eef3e6);
+  border: 1px solid var(--sage-300, #c3cfb6);
+  color: var(--ink, #2e3b2b);
+}
+
+.feedback-error {
+  background: var(--rose-100, #f6e6e1);
+  border: 1px solid var(--rose-500, #c98a80);
+  color: var(--ink, #2e3b2b);
+}
+
+.feedback-info {
+  background: #f8f5e8;
+  border: 1px solid #d9c58d;
+  color: var(--ink, #2e3b2b);
+}

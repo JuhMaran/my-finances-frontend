@@ -1,0 +1,88 @@
+<h1>Conciliação</h1>
+<p class="sub">Importação de extratos e pendências de classificação.</p>
+
+<div class="card">
+  <h2>Importar extrato</h2>
+  <p class="sub">
+    Selecione o arquivo CSV do banco (formato <code>Data;Descrição;Valor</code>, ex.:
+    <code>24/12/2026;Padaria;-28,50</code>).
+  </p>
+
+  <input #fileInput type="file" accept=".pdf,.csv" hidden (change)="onFileSelected($event)" />
+
+  <button type="button" class="btn" (click)="fileInput.click()">Selecionar arquivo</button>
+
+  @if (selectedFileName(); as fileName) {
+    <p class="sub file-status">
+      Arquivo selecionado: <strong>{{ fileName }}</strong>
+    </p>
+  }
+
+  @if (importFeedback(); as feedback) {
+    <p
+      class="feedback"
+      [class.feedback-success]="feedback.tone === 'success'"
+      [class.feedback-error]="feedback.tone === 'error'"
+      [class.feedback-info]="feedback.tone === 'info'"
+    >
+      {{ feedback.message }}
+    </p>
+  }
+</div>
+
+<br />
+
+<div class="card">
+  <h2>Pendências de classificação</h2>
+  <p class="sub">Pix a categorizar e transferências entre contas aparecem aqui.</p>
+
+  @for (item of pendingItems(); track item.id) {
+    <div class="pending-item">
+      <div>
+        <strong>{{ item.date }} · {{ item.description }}</strong>
+        <p class="sub">{{ item.categoryHint }} · {{ item.amount | currency }}</p>
+      </div>
+
+      <div class="pending-actions">
+        <select
+          class="account-select"
+          [value]="getSelectedAccount(item.id)"
+          [attr.aria-label]="'Conta de destino para ' + item.description"
+          (change)="onAccountChange(item.id, $event)"
+        >
+          @for (account of accounts(); track account.id) {
+            <option
+              [value]="account.name"
+              [selected]="account.name === getSelectedAccount(item.id)"
+            >
+              {{ account.name }}
+            </option>
+          }
+        </select>
+
+        <button
+          type="button"
+          class="chip income-btn"
+          (click)="reconcileAsTransaction(item, 'income')"
+        >
+          + Entrada
+        </button>
+        <button
+          type="button"
+          class="chip expense-btn"
+          (click)="reconcileAsTransaction(item, 'expense')"
+        >
+          - Saída
+        </button>
+        <button type="button" class="chip" (click)="ignorePending(item.id)">Ignorar</button>
+      </div>
+    </div>
+  } @empty {
+    <div class="empty-state">
+      <p class="sub">Nenhuma pendência de classificação no momento.</p>
+      <button type="button" class="chip" (click)="resetPendingDemo()">
+        Restaurar pendências de teste
+      </button>
+    </div>
+  }
+</div>

@@ -1,0 +1,51 @@
+:root {
+    /* Paleta — verde sálvia, rosé, dourado */
+    --sage-900: #2e3b2b;
+    --sage-700: #46573f;
+    --sage-600: #5c7152;
+    --sage-500: #7d8f72;
+    --sage-400: #93a982;
+    --sage-300: #c3cfb6;
+    --sage-200: #dbe4d0;
+    --sage-100: #eef3e6;
+    --sage-50: #f2f5ec;
+    --rose-500: #c98a80;
+    --rose-300: #dfb0a6;
+    --rose-100: #f6e6e1;
+    --gold-600: #b8934f;
+    --gold-500: #cfa963;
+    --gold-300: #d9bc7e;
+    --gold-100: #f3ead6;
+    --ink: #232723;
+    --muted: #6d7769;
+    --bg: #f7f8f4;
+    --surface: #ffffff;
+    --border: #e1e6da;
+    --success: #4c7a4f;
+    --danger: #b4554d;
+    /* Tipografia */
+    --font-display: "Lora", Georgia, serif;
+    --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --fs-display: 32px;
+    --fs-h1: 27px;
+    --fs-h2: 20px;
+    --fs-h3: 17px;
+    --fs-body: 14.5px;
+    --fs-small: 13px;
+    --fs-caption: 12px;
+    --fs-micro: 11px;
+    /* Espaçamento e forma */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --radius-sm: 10px;
+    --radius-md: 16px;
+    --radius-lg: 22px;
+    --radius-pill: 999px;
+    --shadow-card: 0 8px 24px rgba(46, 59, 43, 0.08);
+    --sidebar-width: 260px;
+    --content-max: 1280px;
+}

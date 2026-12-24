@@ -1,0 +1,182 @@
+<div class="page-header">
+  <div>
+    <h1>Reservas</h1>
+    <p class="sub">Metas financeiras e fundos de reserva.</p>
+  </div>
+
+  <button type="button" class="btn" (click)="openCreateForm()">+ Nova reserva</button>
+</div>
+
+<div class="grid">
+  @for (reserve of reserves(); track reserve.id) {
+    <div class="card reserve-card">
+      <div>
+        <h2>{{ reserve.name }}</h2>
+
+        @if (reserve.sixMonthsTarget !== undefined || reserve.twelveMonthsTarget !== undefined) {
+          <p>
+            @if (reserve.sixMonthsTarget !== undefined) {
+              6 meses: <b>{{ reserve.sixMonthsTarget | currency }}</b>
+            }
+            @if (
+              reserve.sixMonthsTarget !== undefined && reserve.twelveMonthsTarget !== undefined
+            ) {
+              <br />
+            }
+            @if (reserve.twelveMonthsTarget !== undefined) {
+              12 meses: <b>{{ reserve.twelveMonthsTarget | currency }}</b>
+            }
+          </p>
+        }
+
+        @if (reserve.kpiAmount !== undefined) {
+          <div class="kpi">{{ reserve.kpiAmount | currency }}</div>
+        }
+
+        @if (getProgressInfo(reserve); as progress) {
+          <div
+            class="barra"
+            [class.rose]="reserve.barTone === 'rose'"
+            [class.ouro]="reserve.barTone === 'ouro'"
+          >
+            <i [style.width.%]="progress.percent"></i>
+          </div>
+
+          @if (progress.label) {
+            <p class="sub">{{ progress.label }}</p>
+          }
+        }
+
+        @if (reserve.subtitle) {
+          <p class="sub">{{ reserve.subtitle }}</p>
+        }
+      </div>
+
+      <div class="card-actions">
+        <button type="button" class="chip" (click)="openEditForm(reserve)">Editar</button>
+        <button type="button" class="chip remove-btn" (click)="removeReserve(reserve.id)">
+          Excluir
+        </button>
+      </div>
+    </div>
+  } @empty {
+    <div class="card">
+      <p class="sub">Nenhuma reserva cadastrada.</p>
+      <button type="button" class="chip" (click)="resetDemoReserves()">
+        Restaurar reservas de teste
+      </button>
+    </div>
+  }
+</div>
+
+@if (isFormOpen()) {
+  <div class="modal-backdrop" (click)="closeForm()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>
+          @if (editingReserveId()) {
+            Editar reserva
+          } @else {
+            Nova reserva
+          }
+        </h2>
+        <button type="button" class="close-btn" aria-label="Fechar" (click)="closeForm()">×</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="modal-form">
+        <label class="field">
+          <span>Nome da reserva</span>
+          <input
+            type="text"
+            formControlName="name"
+            placeholder="Ex.: Viagem, Carro novo, Emergência..."
+          />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small class="error">Informe o nome da reserva (mínimo 2 letras).</small>
+          }
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Valor atual (R$)</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              formControlName="kpiAmount"
+              placeholder="Opcional"
+            />
+          </label>
+
+          <label class="field">
+            <span>Meta geral (R$)</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              formControlName="targetAmount"
+              placeholder="Opcional"
+            />
+          </label>
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Meta 6 meses (R$)</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              formControlName="sixMonthsTarget"
+              placeholder="Opcional"
+            />
+          </label>
+
+          <label class="field">
+            <span>Meta 12 meses (R$)</span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              formControlName="twelveMonthsTarget"
+              placeholder="Opcional"
+            />
+          </label>
+        </div>
+
+        <p class="sub">
+          O progresso (%) da barra é calculado automaticamente com base no Valor atual e na Meta.
+        </p>
+
+        <label class="field">
+          <span>Cor da barra</span>
+          <select formControlName="barTone">
+            <option value="default">Verde (padrão)</option>
+            <option value="rose">Rosa</option>
+            <option value="ouro">Ouro</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Descrição / observação — opcional</span>
+          <input
+            type="text"
+            formControlName="subtitle"
+            placeholder="Ex.: Reserva para imprevistos"
+          />
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="chip" (click)="closeForm()">Cancelar</button>
+          <button type="submit" class="btn">
+            @if (editingReserveId()) {
+              Salvar alterações
+            } @else {
+              Criar reserva
+            }
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

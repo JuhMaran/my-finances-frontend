@@ -1,0 +1,17 @@
+<h1>Dashboard</h1>
+<p class="sub">Resumo financeiro do mês.</p>
+
+<div class="grid">
+  @for (card of cards(); track card.id) {
+    <div class="card">
+      <div class="rotulo">{{ card.label }}</div>
+      <div class="kpi">{{ card.amount | currency }}</div>
+
+      @if (card.tag) {
+        <span class="tag" [class.ouro]="card.tagTone === 'ouro'">
+          {{ card.tag }}
+        </span>
+      }
+    </div>
+  }
+</div>
