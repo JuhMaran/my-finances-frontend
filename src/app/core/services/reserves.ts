@@ -1,59 +1,38 @@
-import { effect, Service, signal } from '@angular/core';
-import { Reserve } from '../models/reserve.model';
-import { RESERVES_MOCK } from '../mocks/reserves.mock';
-
-const STORAGE_KEY = 'my-finances:reserves';
+import { effect, inject, Service, signal } from '@angular/core';
+import { Reserve, ReserveRequest } from '../models/reserve.model';
+import { firstValueFrom } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
 
 @Service()
 export class ReservesService {
-  private readonly _reserves = signal<Reserve[]>(this.loadFromStorage());
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/reserves`;
 
+  private readonly _reserves = signal<Reserve[]>([]);
   readonly reserves = this._reserves.asReadonly();
 
   constructor() {
-    effect(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this._reserves()));
-      } catch {
-        // Ignora caso o navegador bloqueie o localStorage
-      }
-    });
+    void this.loadReserves();
   }
 
-  addReserve(input: Omit<Reserve, 'id'>): void {
-    const newReserve: Reserve = {
-      ...input,
-      id: crypto.randomUUID(),
-    };
-
-    this._reserves.update((reserves) => [...reserves, newReserve]);
+  async loadReserves(): Promise<void> {
+    const data = await firstValueFrom(this.http.get<Reserve[]>(this.apiUrl));
+    this._reserves.set(data);
   }
 
-  updateReserve(id: string, input: Omit<Reserve, 'id'>): void {
-    this._reserves.update((reserves) =>
-      reserves.map((reserve) => (reserve.id === id ? { ...input, id } : reserve)),
-    );
+  async addReserve(input: ReserveRequest): Promise<void> {
+    await firstValueFrom(this.http.post<Reserve>(this.apiUrl, input));
+    await this.loadReserves();
   }
 
-  removeReserve(id: string): void {
-    this._reserves.update((reserves) => reserves.filter((reserve) => reserve.id !== id));
+  async updateReserve(id: number, input: ReserveRequest): Promise<void> {
+    await firstValueFrom(this.http.put<Reserve>(`${this.apiUrl}/${id}`, input));
+    await this.loadReserves();
   }
 
-  resetDemoData(): void {
-    this._reserves.set(RESERVES_MOCK);
-  }
-
-  private loadFromStorage(): Reserve[] {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return RESERVES_MOCK;
-      }
-
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : RESERVES_MOCK;
-    } catch {
-      return RESERVES_MOCK;
-    }
+  async removeReserve(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${this.apiUrl}/${id}`));
+    await this.loadReserves();
   }
 }

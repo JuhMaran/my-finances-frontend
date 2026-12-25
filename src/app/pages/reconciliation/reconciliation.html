@@ -39,22 +39,24 @@
   @for (item of pendingItems(); track item.id) {
     <div class="pending-item">
       <div>
-        <strong>{{ item.date }} · {{ item.description }}</strong>
-        <p class="sub">{{ item.categoryHint }} · {{ item.amount | currency }}</p>
+        <strong>{{ item.itemDate | date: 'dd/MM/yyyy' : 'UTC' }} · {{ item.description }}</strong>
+        <p class="sub">
+          @if (item.categoryHint) {
+            {{ item.categoryHint }} ·
+          }
+          {{ item.amount | currency }}
+        </p>
       </div>
 
       <div class="pending-actions">
         <select
           class="account-select"
-          [value]="getSelectedAccount(item.id)"
+          [value]="getSelectedAccountId(item.id) ?? ''"
           [attr.aria-label]="'Conta de destino para ' + item.description"
           (change)="onAccountChange(item.id, $event)"
         >
           @for (account of accounts(); track account.id) {
-            <option
-              [value]="account.name"
-              [selected]="account.name === getSelectedAccount(item.id)"
-            >
+            <option [value]="account.id" [selected]="account.id === getSelectedAccountId(item.id)">
               {{ account.name }}
             </option>
           }
@@ -63,14 +65,14 @@
         <button
           type="button"
           class="chip income-btn"
-          (click)="reconcileAsTransaction(item, 'income')"
+          (click)="reconcileAsTransaction(item.id, 'income')"
         >
           + Entrada
         </button>
         <button
           type="button"
           class="chip expense-btn"
-          (click)="reconcileAsTransaction(item, 'expense')"
+          (click)="reconcileAsTransaction(item.id, 'expense')"
         >
           - Saída
         </button>
@@ -78,11 +80,6 @@
       </div>
     </div>
   } @empty {
-    <div class="empty-state">
-      <p class="sub">Nenhuma pendência de classificação no momento.</p>
-      <button type="button" class="chip" (click)="resetPendingDemo()">
-        Restaurar pendências de teste
-      </button>
-    </div>
+    <p class="sub">Nenhuma pendência de classificação no momento. Importe um extrato .csv acima.</p>
   }
 </div>

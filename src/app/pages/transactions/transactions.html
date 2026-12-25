@@ -47,12 +47,12 @@
     <select
       class="filter-control"
       aria-label="Filtrar por conta"
-      [value]="selectedAccount()"
+      [value]="selectedAccountId()"
       (change)="onAccountFilterChange($event)"
     >
       <option value="all">Todas as contas</option>
-      @for (accountName of accountFilterOptions(); track accountName) {
-        <option [value]="accountName">{{ accountName }}</option>
+      @for (account of accounts(); track account.id) {
+        <option [value]="account.id">{{ account.name }}</option>
       }
     </select>
   </div>
@@ -71,9 +71,9 @@
   <tbody>
     @for (item of filteredTransactions(); track item.id) {
       <tr>
-        <td>{{ item.date }}</td>
+        <td>{{ item.transactionDate | date: 'dd/MM/yyyy' : 'UTC' }}</td>
         <td>{{ item.description }}</td>
-        <td>{{ item.account }}</td>
+        <td>{{ item.accountName }}</td>
         <td [class.positivo]="item.type === 'income'" [class.negativo]="item.type === 'expense'">
           {{ item.amount | currency }}
         </td>

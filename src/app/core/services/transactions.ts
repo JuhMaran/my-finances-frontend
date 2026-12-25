@@ -1,12 +1,21 @@
-import { Service, computed, effect, signal } from '@angular/core';
-import { Transaction } from '../models/transaction.model';
-import { TRANSACTIONS_MOCK } from '../mocks/transactions.mock';
+import { Service, computed, effect, inject, signal } from '@angular/core';
+import { Transaction, TransactionRequest } from '../models/transaction.model';
+import { firstValueFrom } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { AccountsService } from './accounts';
+import { DashboardService } from './dashboard';
+import { environment } from '../../../environments/environment';
 
 const STORAGE_KEY = 'my-finances:transactions';
 
 @Service()
 export class TransactionsService {
-  private readonly _transactions = signal<Transaction[]>(this.loadFromStorage());
+  private readonly http = inject(HttpClient);
+  private readonly accountsService = inject(AccountsService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly apiUrl = `${environment.apiUrl}/transactions`;
+
+  private readonly _transactions = signal<Transaction[]>([]);
   private readonly _isModalOpen = signal(false);
   private readonly _editingTransaction = signal<Transaction | null>(null);
 
@@ -14,28 +23,13 @@ export class TransactionsService {
   readonly isModalOpen = this._isModalOpen.asReadonly();
   readonly editingTransaction = this._editingTransaction.asReadonly();
 
-  readonly incomeTotal = computed(() =>
-    this._transactions()
-      .filter((item) => item.type === 'income')
-      .reduce((sum, item) => sum + item.amount, 0),
-  );
-
-  readonly expenseTotal = computed(() =>
-    this._transactions()
-      .filter((item) => item.type === 'expense')
-      .reduce((sum, item) => sum + item.amount, 0),
-  );
-
-  readonly monthlyBalance = computed(() => this.incomeTotal() - this.expenseTotal());
-
   constructor() {
-    effect(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this._transactions()));
-      } catch {
-        // Ignora caso o navegador bloqueie o localStorage
-      }
-    });
+    void this.loadTransactions();
+  }
+
+  async loadTransactions(): Promise<void> {
+    const data = await firstValueFrom(this.http.get<Transaction[]>(this.apiUrl));
+    this._transactions.set(data);
   }
 
   openNewModal(): void {
@@ -53,40 +47,26 @@ export class TransactionsService {
     this._editingTransaction.set(null);
   }
 
-  addTransaction(input: Omit<Transaction, 'id'>): void {
-    const newItem: Transaction = {
-      ...input,
-      id: crypto.randomUUID(),
-    };
-
-    this._transactions.update((items) => [newItem, ...items]);
+  async addTransaction(input: TransactionRequest): Promise<void> {
+    await firstValueFrom(this.http.post<Transaction>(this.apiUrl, input));
+    await this.refreshAll();
   }
 
-  updateTransaction(id: string, input: Omit<Transaction, 'id'>): void {
-    this._transactions.update((items) =>
-      items.map((item) => (item.id === id ? { ...input, id } : item)),
-    );
+  async updateTransaction(id: number, input: TransactionRequest): Promise<void> {
+    await firstValueFrom(this.http.put<Transaction>(`${this.apiUrl}/${id}`, input));
+    await this.refreshAll();
   }
 
-  removeTransaction(id: string): void {
-    this._transactions.update((items) => items.filter((item) => item.id !== id));
+  async removeTransaction(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${this.apiUrl}/${id}`));
+    await this.refreshAll();
   }
 
-  resetDemoData(): void {
-    this._transactions.set(TRANSACTIONS_MOCK);
-  }
-
-  private loadFromStorage(): Transaction[] {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return TRANSACTIONS_MOCK;
-      }
-
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : TRANSACTIONS_MOCK;
-    } catch {
-      return TRANSACTIONS_MOCK;
-    }
+  private async refreshAll(): Promise<void> {
+    await Promise.all([
+      this.loadTransactions(),
+      this.accountsService.loadAccounts(),
+      this.dashboardService.loadSummary(),
+    ]);
   }
 }

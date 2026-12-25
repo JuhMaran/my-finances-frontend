@@ -13,23 +13,21 @@
       <div>
         <h2>{{ reserve.name }}</h2>
 
-        @if (reserve.sixMonthsTarget !== undefined || reserve.twelveMonthsTarget !== undefined) {
+        @if (reserve.sixMonthsTarget != null || reserve.twelveMonthsTarget != null) {
           <p>
-            @if (reserve.sixMonthsTarget !== undefined) {
+            @if (reserve.sixMonthsTarget != null) {
               6 meses: <b>{{ reserve.sixMonthsTarget | currency }}</b>
             }
-            @if (
-              reserve.sixMonthsTarget !== undefined && reserve.twelveMonthsTarget !== undefined
-            ) {
+            @if (reserve.sixMonthsTarget != null && reserve.twelveMonthsTarget != null) {
               <br />
             }
-            @if (reserve.twelveMonthsTarget !== undefined) {
+            @if (reserve.twelveMonthsTarget != null) {
               12 meses: <b>{{ reserve.twelveMonthsTarget | currency }}</b>
             }
           </p>
         }
 
-        @if (reserve.kpiAmount !== undefined) {
+        @if (reserve.kpiAmount != null) {
           <div class="kpi">{{ reserve.kpiAmount | currency }}</div>
         }
 
@@ -61,10 +59,7 @@
     </div>
   } @empty {
     <div class="card">
-      <p class="sub">Nenhuma reserva cadastrada.</p>
-      <button type="button" class="chip" (click)="resetDemoReserves()">
-        Restaurar reservas de teste
-      </button>
+      <p class="sub">Nenhuma reserva cadastrada. Clique em + Nova reserva para começar.</p>
     </div>
   }
 </div>
@@ -74,7 +69,7 @@
     <div class="modal-card" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <h2>
-          @if (editingReserveId()) {
+          @if (editingReserveId() !== null) {
             Editar reserva
           } @else {
             Nova reserva
@@ -144,9 +139,7 @@
           </label>
         </div>
 
-        <p class="sub">
-          O progresso (%) da barra é calculado automaticamente com base no Valor atual e na Meta.
-        </p>
+        <p class="sub">O progresso (%) da barra é calculado automaticamente no servidor.</p>
 
         <label class="field">
           <span>Cor da barra</span>
@@ -169,7 +162,7 @@
         <div class="modal-actions">
           <button type="button" class="chip" (click)="closeForm()">Cancelar</button>
           <button type="submit" class="btn">
-            @if (editingReserveId()) {
+            @if (editingReserveId() !== null) {
               Salvar alterações
             } @else {
               Criar reserva

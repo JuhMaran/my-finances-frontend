@@ -1,95 +1,42 @@
-import { computed, effect, Service, signal } from '@angular/core';
-import { Account, AccountType } from '../models/account.model';
-import { ACCOUNTS_MOCK } from '../mocks/accounts.mock';
+import { computed, effect, inject, Service, signal } from '@angular/core';
+import { Account, AccountRequest, AccountType } from '../models/account.model';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
+import { DashboardService } from './dashboard';
+import { firstValueFrom } from 'rxjs';
 
 const STORAGE_KEY = 'my-finances:accounts';
 
 @Service()
 export class AccountsService {
-  private readonly _accounts = signal<Account[]>(this.loadFromStorage());
+  private readonly http = inject(HttpClient);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly apiUrl = `${environment.apiUrl}/accounts`;
 
+  private readonly _accounts = signal<Account[]>([]);
   readonly accounts = this._accounts.asReadonly();
 
-  readonly checkingTotal = computed(() =>
-    this._accounts()
-      .filter((account) => account.type === 'checking' && account.balance !== undefined)
-      .reduce((sum, account) => sum + (account.balance ?? 0), 0),
-  );
-
-  readonly savingsTotal = computed(() =>
-    this._accounts()
-      .filter(
-        (account) =>
-          (account.type === 'savings' || account.type === 'investment') &&
-          account.balance !== undefined,
-      )
-      .reduce((sum, account) => sum + (account.balance ?? 0), 0),
-  );
-
   constructor() {
-    effect(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this._accounts()));
-      } catch {
-        // Ignora caso o navegador bloqueie o localStorage
-      }
-    });
+    void this.loadAccounts();
   }
 
-  addAccount(input: Omit<Account, 'id'>): void {
-    const newAccount: Account = {
-      ...input,
-      id: crypto.randomUUID(),
-    };
-
-    this._accounts.update((accounts) => [...accounts, newAccount]);
+  async loadAccounts(): Promise<void> {
+    const data = await firstValueFrom(this.http.get<Account[]>(this.apiUrl));
+    this._accounts.set(data);
   }
 
-  updateAccount(id: string, input: Omit<Account, 'id'>): void {
-    this._accounts.update((accounts) =>
-      accounts.map((account) => (account.id === id ? { ...input, id } : account)),
-    );
+  async addAccount(input: AccountRequest): Promise<void> {
+    await firstValueFrom(this.http.post<Account>(this.apiUrl, input));
+    await Promise.all([this.loadAccounts(), this.dashboardService.loadSummary()]);
   }
 
-  removeAccount(id: string): void {
-    this._accounts.update((accounts) => accounts.filter((account) => account.id !== id));
+  async updateAccount(id: number, input: AccountRequest): Promise<void> {
+    await firstValueFrom(this.http.put<Account>(`${this.apiUrl}/${id}`, input));
+    await Promise.all([this.loadAccounts(), this.dashboardService.loadSummary()]);
   }
 
-  resetDemoData(): void {
-    this._accounts.set(ACCOUNTS_MOCK);
-  }
-
-  private loadFromStorage(): Account[] {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return ACCOUNTS_MOCK;
-      }
-
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed)
-        ? parsed.map((item) => this.normalizeAccount(item))
-        : ACCOUNTS_MOCK;
-    } catch {
-      return ACCOUNTS_MOCK;
-    }
-  }
-
-  private normalizeAccount(raw: Partial<Account> & { includeInSavings?: boolean }): Account {
-    const inferredType: AccountType = raw.type
-      ? raw.type
-      : raw.includeInSavings
-        ? 'savings'
-        : raw.id === 'itau-cc'
-          ? 'checking'
-          : 'other';
-
-    return {
-      id: raw.id ?? crypto.randomUUID(),
-      name: raw.name ?? 'Conta sem nome',
-      type: inferredType,
-      balance: raw.balance,
-      details: raw.details,
-    };
+  async removeAccount(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${this.apiUrl}/${id}`));
+    await Promise.all([this.loadAccounts(), this.dashboardService.loadSummary()]);
   }
 }

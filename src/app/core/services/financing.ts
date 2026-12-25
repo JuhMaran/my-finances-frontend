@@ -1,63 +1,38 @@
-import { computed, effect, Service, signal } from '@angular/core';
-import { Financing } from '../models/financing.model';
-import { FINANCING_MOCK } from '../mocks/financing.mock';
-
-const STORAGE_KEY = 'my-finances:financing';
+import { computed, effect, inject, Service, signal } from '@angular/core';
+import { Financing, FinancingRequest } from '../models/financing.model';
+import { firstValueFrom } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
 
 @Service()
 export class FinancingService {
-  private readonly _financings = signal<Financing[]>(this.loadFromStorage());
+  private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}/financings`;
 
+  private readonly _financings = signal<Financing[]>([]);
   readonly financings = this._financings.asReadonly();
 
-  readonly totalAmount = computed(() =>
-    this._financings().reduce((sum, item) => sum + item.amount, 0),
-  );
-
   constructor() {
-    effect(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this._financings()));
-      } catch {
-        // Ignora caso o navegador bloqueie o localStorage
-      }
-    });
+    void this.loadFinancings();
   }
 
-  addFinancing(input: Omit<Financing, 'id'>): void {
-    const newFinancing: Financing = {
-      ...input,
-      id: crypto.randomUUID(),
-    };
-
-    this._financings.update((items) => [...items, newFinancing]);
+  async loadFinancings(): Promise<void> {
+    const data = await firstValueFrom(this.http.get<Financing[]>(this.apiUrl));
+    this._financings.set(data);
   }
 
-  updateFinancing(id: string, input: Omit<Financing, 'id'>): void {
-    this._financings.update((items) =>
-      items.map((item) => (item.id === id ? { ...input, id } : item)),
-    );
+  async addFinancing(input: FinancingRequest): Promise<void> {
+    await firstValueFrom(this.http.post<Financing>(this.apiUrl, input));
+    await this.loadFinancings();
   }
 
-  removeFinancing(id: string): void {
-    this._financings.update((items) => items.filter((item) => item.id !== id));
+  async updateFinancing(id: number, input: FinancingRequest): Promise<void> {
+    await firstValueFrom(this.http.put<Financing>(`${this.apiUrl}/${id}`, input));
+    await this.loadFinancings();
   }
 
-  resetDemoData(): void {
-    this._financings.set(FINANCING_MOCK);
-  }
-
-  private loadFromStorage(): Financing[] {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return FINANCING_MOCK;
-      }
-
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : FINANCING_MOCK;
-    } catch {
-      return FINANCING_MOCK;
-    }
+  async removeFinancing(id: number): Promise<void> {
+    await firstValueFrom(this.http.delete<void>(`${this.apiUrl}/${id}`));
+    await this.loadFinancings();
   }
 }

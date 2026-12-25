@@ -1,8 +1,8 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { ReservesService } from '../../core/services/reserves';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Reserve, ReserveBarTone } from '../../core/models/reserve.model';
+import { Reserve, ReserveBarTone, ReserveRequest } from '../../core/models/reserve.model';
 
 export interface ReserveProgressInfo {
   percent: number;
@@ -15,13 +15,13 @@ export interface ReserveProgressInfo {
   styleUrl: './reserves.scss',
   templateUrl: './reserves.html',
 })
-export class Reserves {
+export class Reserves implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly reservesService = inject(ReservesService);
 
   protected readonly reserves = this.reservesService.reserves;
   protected readonly isFormOpen = signal(false);
-  protected readonly editingReserveId = signal<string | null>(null);
+  protected readonly editingReserveId = signal<number | null>(null);
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -33,34 +33,33 @@ export class Reserves {
     subtitle: [''],
   });
 
-  protected getProgressInfo(reserve: Reserve): ReserveProgressInfo | null {
-    const current = reserve.kpiAmount;
+  ngOnInit(): void {
+    void this.reservesService.loadReserves();
+  }
 
-    if (current !== undefined) {
+  protected getProgressInfo(reserve: Reserve): ReserveProgressInfo | null {
+    const percent = reserve.progressPercent;
+    if (percent == null) {
+      return null;
+    }
+
+    const current = reserve.kpiAmount;
+    if (current != null) {
       if (
-        reserve.sixMonthsTarget !== undefined &&
+        reserve.sixMonthsTarget != null &&
         reserve.sixMonthsTarget > 0 &&
         (current < reserve.sixMonthsTarget ||
-          reserve.twelveMonthsTarget === undefined ||
+          reserve.twelveMonthsTarget == null ||
           reserve.twelveMonthsTarget <= 0)
       ) {
-        const percent = Math.min(100, Math.round((current / reserve.sixMonthsTarget) * 100));
-        return {
-          percent,
-          label: `${percent}% da meta de 6 meses`,
-        };
+        return { percent, label: `${percent}% da meta de 6 meses` };
       }
 
-      if (reserve.twelveMonthsTarget !== undefined && reserve.twelveMonthsTarget > 0) {
-        const percent = Math.min(100, Math.round((current / reserve.twelveMonthsTarget) * 100));
-        return {
-          percent,
-          label: `${percent}% da meta de 12 meses`,
-        };
+      if (reserve.twelveMonthsTarget != null && reserve.twelveMonthsTarget > 0) {
+        return { percent, label: `${percent}% da meta de 12 meses` };
       }
 
-      if (reserve.targetAmount !== undefined && reserve.targetAmount > 0) {
-        const percent = Math.min(100, Math.round((current / reserve.targetAmount) * 100));
+      if (reserve.targetAmount != null && reserve.targetAmount > 0) {
         return {
           percent,
           label: `${percent}% da meta (${reserve.targetAmount.toLocaleString('pt-BR', {
@@ -71,11 +70,7 @@ export class Reserves {
       }
     }
 
-    if (reserve.progressPercent !== undefined) {
-      return { percent: Math.min(100, Math.max(0, reserve.progressPercent)) };
-    }
-
-    return null;
+    return { percent };
   }
 
   protected openCreateForm(): void {
@@ -111,7 +106,7 @@ export class Reserves {
     this.editingReserveId.set(null);
   }
 
-  protected onSubmit(): void {
+  protected async onSubmit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -129,31 +124,27 @@ export class Reserves {
 
     const trimmedSubtitle = subtitle.trim();
 
-    const payload: Omit<Reserve, 'id'> = {
+    const payload: ReserveRequest = {
       name: name.trim(),
-      kpiAmount: kpiAmount !== null ? Number(kpiAmount) : undefined,
-      targetAmount: targetAmount !== null ? Number(targetAmount) : undefined,
-      sixMonthsTarget: sixMonthsTarget !== null ? Number(sixMonthsTarget) : undefined,
-      twelveMonthsTarget: twelveMonthsTarget !== null ? Number(twelveMonthsTarget) : undefined,
+      kpiAmount: kpiAmount !== null ? Number(kpiAmount) : null,
+      targetAmount: targetAmount !== null ? Number(targetAmount) : null,
+      sixMonthsTarget: sixMonthsTarget !== null ? Number(sixMonthsTarget) : null,
+      twelveMonthsTarget: twelveMonthsTarget !== null ? Number(twelveMonthsTarget) : null,
       barTone,
-      subtitle: trimmedSubtitle ? trimmedSubtitle : undefined,
+      subtitle: trimmedSubtitle ? trimmedSubtitle : null,
     };
 
     const editingId = this.editingReserveId();
-    if (editingId) {
-      this.reservesService.updateReserve(editingId, payload);
+    if (editingId !== null) {
+      await this.reservesService.updateReserve(editingId, payload);
     } else {
-      this.reservesService.addReserve(payload);
+      await this.reservesService.addReserve(payload);
     }
 
     this.closeForm();
   }
 
-  protected removeReserve(id: string): void {
-    this.reservesService.removeReserve(id);
-  }
-
-  protected resetDemoReserves(): void {
-    this.reservesService.resetDemoData();
+  protected async removeReserve(id: number): Promise<void> {
+    await this.reservesService.removeReserve(id);
   }
 }

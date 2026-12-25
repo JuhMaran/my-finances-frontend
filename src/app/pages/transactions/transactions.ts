@@ -1,46 +1,45 @@
-import { CurrencyPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Transaction, TransactionFilter } from '../../core/models/transaction.model';
-import { TransactionsService } from '../../core/services/transactions';
 import { AccountsService } from '../../core/services/accounts';
+import { TransactionsService } from '../../core/services/transactions';
 
 @Component({
-  imports: [CurrencyPipe],
+  imports: [CurrencyPipe, DatePipe],
   selector: 'app-transactions',
   styleUrl: './transactions.scss',
   templateUrl: './transactions.html',
 })
-export class Transactions {
+export class Transactions implements OnInit {
   private readonly transactionsService = inject(TransactionsService);
   private readonly accountsService = inject(AccountsService);
 
   protected readonly activeFilter = signal<TransactionFilter>('all');
   protected readonly searchTerm = signal('');
-  protected readonly selectedAccount = signal('all');
-
-  protected readonly accountFilterOptions = computed(() => {
-    const registered = this.accountsService.accounts().map((account) => account.name);
-    const fromTransactions = this.transactionsService.transactions().map((item) => item.account);
-
-    return Array.from(new Set([...registered, ...fromTransactions]));
-  });
+  protected readonly selectedAccountId = signal<number | 'all'>('all');
+  protected readonly accounts = this.accountsService.accounts;
 
   protected readonly filteredTransactions = computed(() => {
     const filter = this.activeFilter();
     const search = this.searchTerm().trim().toLowerCase();
-    const account = this.selectedAccount();
+    const accountId = this.selectedAccountId();
 
     return this.transactionsService.transactions().filter((item) => {
       const matchesType = filter === 'all' || item.type === filter;
-      const matchesAccount = account === 'all' || item.account === account;
+      const matchesAccount = accountId === 'all' || item.accountId === accountId;
       const matchesSearch =
         !search ||
         item.description.toLowerCase().includes(search) ||
-        item.account.toLowerCase().includes(search);
+        item.accountName.toLowerCase().includes(search);
 
       return matchesType && matchesAccount && matchesSearch;
     });
   });
+
+  ngOnInit(): void {
+    void this.transactionsService.loadTransactions();
+    void this.accountsService.loadAccounts();
+  }
 
   protected setFilter(filter: TransactionFilter): void {
     this.activeFilter.set(filter);
@@ -52,14 +51,14 @@ export class Transactions {
   }
 
   protected onAccountFilterChange(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.selectedAccount.set(select.value);
+    const value = (event.target as HTMLSelectElement).value;
+    this.selectedAccountId.set(value === 'all' ? 'all' : Number(value));
   }
 
   protected clearFilters(): void {
     this.activeFilter.set('all');
     this.searchTerm.set('');
-    this.selectedAccount.set('all');
+    this.selectedAccountId.set('all');
   }
 
   protected openNewTransactionModal(): void {
@@ -70,7 +69,7 @@ export class Transactions {
     this.transactionsService.openEditModal(transaction);
   }
 
-  protected removeTransaction(id: string): void {
-    this.transactionsService.removeTransaction(id);
+  protected async removeTransaction(id: number): Promise<void> {
+    await this.transactionsService.removeTransaction(id);
   }
 }

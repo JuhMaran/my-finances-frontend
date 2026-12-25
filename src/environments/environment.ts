@@ -2,5 +2,5 @@
 export const environment = {
   production: true,
   useMocks: false,
-  apiUrl: 'http://api.seudominio.com/api',
+  apiUrl: 'http://localhost:8080',
 };

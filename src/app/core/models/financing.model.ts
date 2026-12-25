@@ -1,6 +1,12 @@
 export interface Financing {
-  id: string;
+  id: number;
   name: string;
   amount: number;
-  details: string;
+  details?: string | null;
+}
+
+export interface FinancingRequest {
+  name: string;
+  amount: number;
+  details?: string | null;
 }

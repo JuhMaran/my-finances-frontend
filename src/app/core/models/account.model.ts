@@ -6,10 +6,17 @@ export type AccountType = 'checking' | 'savings' | 'investment' | 'other';
 // other = Outra
 
 export interface Account {
-  id: string;
+  id: number;
   name: string;
   type: AccountType;
-  balance?: number;
-  details?: string;
-  // includeInSavings?: boolean;
+  balance?: number | null;
+  currentBalance: number;
+  details?: string | null;
+}
+
+export interface AccountRequest {
+  name: string;
+  type: AccountType;
+  balance?: number | null;
+  details?: string | null;
 }

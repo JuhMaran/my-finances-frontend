@@ -57,15 +57,15 @@
 
         <label class="field">
           <span>Data</span>
-          <input type="date" formControlName="date" />
+          <input type="date" formControlName="transactionDate" />
         </label>
       </div>
 
       <label class="field">
         <span>Conta</span>
-        <select formControlName="account">
-          @for (accountName of accountOptions(); track accountName) {
-            <option [value]="accountName">{{ accountName }}</option>
+        <select formControlName="accountId">
+          @for (account of accounts(); track account.id) {
+            <option [ngValue]="account.id">{{ account.name }}</option>
           }
         </select>
       </label>

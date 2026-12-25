@@ -1,9 +1,8 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
-import { Account, AccountType } from '../../core/models/account.model';
-import { AccountsService } from '../../core/services/accounts';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { setThrowInvalidWriteToSignalError } from '@angular/core/primitives/signals';
+import { Account, AccountRequest, AccountType } from '../../core/models/account.model';
+import { AccountsService } from '../../core/services/accounts';
 
 @Component({
   imports: [CurrencyPipe, ReactiveFormsModule],
@@ -11,13 +10,14 @@ import { setThrowInvalidWriteToSignalError } from '@angular/core/primitives/sign
   styleUrl: './accounts.scss',
   templateUrl: './accounts.html',
 })
-export class Accounts {
+export class Accounts implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly accountsService = inject(AccountsService);
 
   protected readonly accounts = this.accountsService.accounts;
   protected readonly isFormOpen = signal(false);
-  protected readonly editingAccountId = signal<string | null>(null);
+  protected readonly editingAccountId = signal<number | null>(null);
+  protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -25,6 +25,10 @@ export class Accounts {
     balance: [null as number | null, [Validators.min(0)]],
     details: [''],
   });
+
+  ngOnInit(): void {
+    void this.accountsService.loadAccounts();
+  }
 
   protected getTypeLabel(type: AccountType): string {
     switch (type) {
@@ -39,7 +43,6 @@ export class Accounts {
     }
   }
 
-  // Abrir e criar formulário
   protected openCreateForm(): void {
     this.editingAccountId.set(null);
     this.form.reset({
@@ -51,7 +54,6 @@ export class Accounts {
     this.isFormOpen.set(true);
   }
 
-  // Abrir e editar formulário
   protected openEditForm(account: Account): void {
     this.editingAccountId.set(account.id);
     this.form.reset({
@@ -63,13 +65,12 @@ export class Accounts {
     this.isFormOpen.set(true);
   }
 
-  // Fechar formulário
   protected closeForm(): void {
     this.isFormOpen.set(false);
     this.editingAccountId.set(null);
   }
 
-  protected onSubmit(): void {
+  protected async onSubmit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -78,28 +79,36 @@ export class Accounts {
     const { name, type, balance, details } = this.form.getRawValue();
     const trimmedDetails = details.trim();
 
-    const payload: Omit<Account, 'id'> = {
+    const payload: AccountRequest = {
       name: name.trim(),
       type,
-      balance: balance !== null ? Number(balance) : undefined,
-      details: trimmedDetails ? trimmedDetails : undefined,
+      balance: balance !== null ? Number(balance) : null,
+      details: trimmedDetails ? trimmedDetails : null,
     };
 
-    const editingId = this.editingAccountId();
-    if (editingId) {
-      this.accountsService.updateAccount(editingId, payload);
-    } else {
-      this.accountsService.addAccount(payload);
+    this.errorMessage.set(null);
+
+    try {
+      const editingId = this.editingAccountId();
+      if (editingId !== null) {
+        await this.accountsService.updateAccount(editingId, payload);
+      } else {
+        await this.accountsService.addAccount(payload);
+      }
+      this.closeForm();
+    } catch {
+      this.errorMessage.set('Não foi possível salvar a conta.');
     }
-
-    this.closeForm();
   }
 
-  protected removeAccount(id: string): void {
-    this.accountsService.removeAccount(id);
-  }
-
-  protected resetDemoAccounts(): void {
-    this.accountsService.resetDemoData();
+  protected async removeAccount(id: number): Promise<void> {
+    this.errorMessage.set(null);
+    try {
+      await this.accountsService.removeAccount(id);
+    } catch {
+      this.errorMessage.set(
+        'Não é possível excluir uma conta que já possui lançamentos vinculados.',
+      );
+    }
   }
 }

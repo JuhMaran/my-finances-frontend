@@ -1,8 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TransactionsService } from '../../../core/services/transactions';
+import { TransactionRequest, TransactionType } from '../../../core/models/transaction.model';
 import { AccountsService } from '../../../core/services/accounts';
-import { TransactionType } from '../../../core/models/transaction.model';
+import { TransactionsService } from '../../../core/services/transactions';
 
 @Component({
   imports: [ReactiveFormsModule],
@@ -18,34 +18,34 @@ export class NewTransactionModal {
   protected readonly accounts = this.accountsService.accounts;
   protected readonly editingTransaction = this.transactionsService.editingTransaction;
 
-  protected readonly accountOptions = computed(() => {
-    const names = this.accounts().map((account) => account.name);
-    const editingAccount = this.editingTransaction()?.account;
-
-    if (editingAccount && !names.includes(editingAccount)) {
-      return [editingAccount, ...names];
-    }
-
-    return names;
-  });
-
   protected readonly form = this.fb.group({
     type: ['expense' as TransactionType, [Validators.required]],
     description: ['', [Validators.required, Validators.minLength(2)]],
     amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    account: [this.accounts()[0]?.name ?? 'Itaú — Conta Corrente', [Validators.required]],
-    date: [this.todayIsoDate(), [Validators.required]],
+    accountId: [null as number | null, [Validators.required]],
+    transactionDate: [this.todayIsoDate(), [Validators.required]],
   });
 
   constructor() {
+    if (this.accounts().length === 0) {
+      void this.accountsService.loadAccounts();
+    }
+
     const editing = this.editingTransaction();
     if (editing) {
       this.form.patchValue({
         type: editing.type,
         description: editing.description,
         amount: editing.amount,
-        account: editing.account,
-        date: this.toIsoDate(editing.date),
+        accountId: editing.accountId,
+        transactionDate: editing.transactionDate,
+      });
+    } else {
+      effect(() => {
+        const list = this.accounts();
+        if (list.length > 0 && this.form.controls.accountId.value === null) {
+          this.form.controls.accountId.setValue(list[0].id);
+        }
       });
     }
   }
@@ -54,31 +54,31 @@ export class NewTransactionModal {
     this.transactionsService.closeNewModal();
   }
 
-  protected onSubmit(): void {
+  protected async onSubmit(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
-    const { type, description, amount, account, date } = this.form.getRawValue();
-    if (amount === null) {
+    const { type, description, amount, accountId, transactionDate } = this.form.getRawValue();
+
+    if (amount === null || accountId === null) {
       return;
     }
 
-    const [, month, day] = date.split('-');
-    const payload = {
+    const payload: TransactionRequest = {
       type,
       description: description.trim(),
       amount: Number(amount),
-      account,
-      date: `${day}/${month}`,
+      accountId: Number(accountId),
+      transactionDate,
     };
 
     const editing = this.editingTransaction();
     if (editing) {
-      this.transactionsService.updateTransaction(editing.id, payload);
+      await this.transactionsService.updateTransaction(editing.id, payload);
     } else {
-      this.transactionsService.addTransaction(payload);
+      await this.transactionsService.addTransaction(payload);
     }
 
     this.close();
@@ -86,16 +86,5 @@ export class NewTransactionModal {
 
   private todayIsoDate(): string {
     return new Date().toISOString().slice(0, 10);
-  }
-
-  private toIsoDate(ddMm: string): string {
-    const parts = ddMm.split('/');
-    if (parts.length !== 2) {
-      return this.todayIsoDate();
-    }
-
-    const [day, month] = parts;
-    const year = new Date().getFullYear();
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
   }
 }

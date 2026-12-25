@@ -1,58 +1,62 @@
-import { effect, Service, signal } from '@angular/core';
-import { RECONCILIATION_MOCK } from '../mocks/reconciliation.mock';
+import { inject, Service, signal } from '@angular/core';
 import { Reconciliation } from '../models/reconciliation.model';
-
-const STORAGE_KEY = 'my-finances:reconciliation';
+import { firstValueFrom } from 'rxjs';
+import { TransactionsService } from './transactions';
+import { AccountsService } from './accounts';
+import { DashboardService } from './dashboard';
+import { environment } from '../../../environments/environment';
+import { HttpClient } from '@angular/common/http';
+import { TransactionType } from '../models/transaction.model';
 
 @Service()
 export class ReconciliationService {
-  private readonly _pendingItems = signal<Reconciliation[]>(this.loadFromStorage());
+  private readonly http = inject(HttpClient);
+  private readonly transactionsService = inject(TransactionsService);
+  private readonly accountsService = inject(AccountsService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly apiUrl = `${environment.apiUrl}/reconciliations`;
 
+  private readonly _pendingItems = signal<Reconciliation[]>([]);
   readonly pendingItems = this._pendingItems.asReadonly();
 
   constructor() {
-    effect(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this._pendingItems()));
-      } catch {
-        // Ignora caso o navegador bloqueie o localStorage
-      }
-    });
+    void this.loadPending();
   }
 
-  addImportedItems(inputs: Omit<Reconciliation, 'id'>[]): number {
-    if (inputs.length === 0) {
-      return 0;
-    }
-
-    const newItems: Reconciliation[] = inputs.map((input) => ({
-      ...input,
-      id: crypto.randomUUID(),
-    }));
-
-    this._pendingItems.update((current) => [...newItems, ...current]);
-    return newItems.length;
+  async loadPending(): Promise<void> {
+    const data = await firstValueFrom(this.http.get<Reconciliation[]>(this.apiUrl));
+    this._pendingItems.set(data);
   }
 
-  markResolved(id: string): void {
-    this._pendingItems.update((items) => items.filter((item) => item.id !== id));
+  async importCsv(file: File): Promise<Reconciliation[]> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const imported = await firstValueFrom(
+      this.http.post<Reconciliation[]>(`${this.apiUrl}/import`, formData),
+    );
+    await this.loadPending();
+    return imported;
   }
 
-  resetDemoData(): void {
-    this._pendingItems.set(RECONCILIATION_MOCK);
+  async resolve(id: number, accountId: number, type: TransactionType): Promise<void> {
+    await firstValueFrom(
+      this.http.post<Reconciliation>(`${this.apiUrl}/${id}/resolve`, {
+        accountId,
+        type,
+      }),
+    );
+
+    await Promise.all([
+      this.loadPending(),
+      this.transactionsService.loadTransactions(),
+      this.accountsService.loadAccounts(),
+      this.dashboardService.loadSummary(),
+    ]);
   }
 
-  private loadFromStorage(): Reconciliation[] {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return RECONCILIATION_MOCK;
-      }
-
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : RECONCILIATION_MOCK;
-    } catch {
-      return RECONCILIATION_MOCK;
-    }
+  async ignore(id: number): Promise<void> {
+    await firstValueFrom(this.http.post<Reconciliation>(`${this.apiUrl}/${id}/ignore`, {}));
+    await this.loadPending();
   }
 }
