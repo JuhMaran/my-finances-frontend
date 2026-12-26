@@ -8,7 +8,7 @@
     <code>24/12/2026;Padaria;-28,50</code>).
   </p>
 
-  <input #fileInput type="file" accept=".pdf,.csv" hidden (change)="onFileSelected($event)" />
+  <input #fileInput type="file" accept=".xlsx,.csv,.pdf" hidden (change)="onFileSelected($event)" />
 
   <button type="button" class="btn" (click)="fileInput.click()">Selecionar arquivo</button>
 
@@ -80,6 +80,9 @@
       </div>
     </div>
   } @empty {
-    <p class="sub">Nenhuma pendência de classificação no momento. Importe um extrato .csv acima.</p>
+    <p class="sub">
+      Selecione a planilha <strong>.xlsx</strong> (direto do Itaú) ou arquivo
+      <strong>.csv</strong> do banco.
+    </p>
   }
 </div>

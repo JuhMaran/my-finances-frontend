@@ -2,21 +2,28 @@
 
 ## 1. Visão Geral
 
-O **My Finances** é uma aplicação web (_Single Page Application_) para controle financeiro pessoal desenvolvida em **Angular 22**.
-Na fase atual (MVP Frontend), a aplicação opera de forma independente com **dados mockados tipados** e **persistência local no navegador (`localStorage`)**, mantendo seus contratos e serviços preparados para futura integração com uma API REST em **Java + Spring Boot**.
+O **My Finances** é uma aplicação web (_Single Page Application_) para controle financeiro pessoal desenvolvida em **Angular 22**, integrada via **HTTP (`HttpClient`)** com a API REST **`my-finances-api`** (Java 25 + Spring Boot 4.2.1 + MySQL 8.4).
+
+Toda a camada de mocks locais (`core/mocks/`), parser CSV local (`core/utils/`) e persistência em `localStorage` foi substituída por comunicação real com o backend.
+
+---
 
 ## 2. Stack Tecnológica e Ambiente
 
-| Item                    | Versão / Padrão                                            |
-| :---------------------- | :--------------------------------------------------------- |
-| **Angular**             | `22.3.4` (Standalone Components, Zoneless, `OnPush`)       |
-| **Node.js**             | `v26.15.1` (LTS via `nvm`)                                 |
-| **npm**                 | `11.21.3`                                                  |
-| **TypeScript**          | Strict Mode                                                |
-| **Estilização**         | Sass (`SCSS`) com `@use` e CSS Custom Properties (`:root`) |
-| **Tipografia**          | Google Fonts (`Lora` e `Public Sans`)                      |
-| **Testes Unitários**    | Vitest                                                     |
-| **Localização / Moeda** | `pt-BR` / `BRL` (`CurrencyPipe`)                           |
+| Item                    | Versão / Padrão                                                                             |
+| :---------------------- | :------------------------------------------------------------------------------------------ |
+| **Angular**             | `22.3.4` (Standalone Components, Zoneless, `OnPush`)                                        |
+| **Node.js**             | `v26.15.1` (LTS via `nvm`)                                                                  |
+| **npm**                 | `11.21.3`                                                                                   |
+| **TypeScript**          | Strict Mode                                                                                 |
+| **Comunicação HTTP**    | `HttpClient` (provido globalmente no root no Angular 22, via Fetch API)                     |
+| **Estilização**         | Sass (`SCSS`) com `@use` e CSS Custom Properties (`:root`)                                  |
+| **Tipografia**          | Google Fonts (`Lora` e `Public Sans`)                                                       |
+| **Testes Unitários**    | Vitest                                                                                      |
+| **Localização / Moeda** | `pt-BR` / `BRL` (`CurrencyPipe` e `DatePipe`)                                               |
+| **Backend Integrado**   | `my-finances-api` (Spring Boot `4.2.1`, Java `25`, MySQL `8.4`, Flyway, Apache POI `5.5.1`) |
+
+---
 
 ## 3. Configuração Global da Aplicação
 
@@ -33,7 +40,7 @@ Registra os provedores globais:
 - `provideBrowserGlobalErrorListeners()`
 - `provideRouter(routes)`
 - `{ provide: TitleStrategy, useClass: PageTitleStrategy }` — aplica o padrão `<Título da Rota> — My Finances` automaticamente na aba do navegador.
-- `registerLocaleData(localePt)` + `LOCALE_ID: 'pt-BR'` + `DEFAULT_CURRENCY_CODE: 'BRL'` — configura formatação numérica e monetária brasileira globalmente para `CurrencyPipe` e pipes nativos.
+- `registerLocaleData(localePt)` + `LOCALE_ID: 'pt-BR'` + `DEFAULT_CURRENCY_CODE: 'BRL'` — configura formatação numérica, de datas e monetária brasileira globalmente para `CurrencyPipe` e `DatePipe`.
 
 ### 3.3 Estilos (`src/styles.scss` e `src/styles/`)
 
@@ -43,159 +50,234 @@ Registra os provedores globais:
 
 ### 3.4 Ambientes (`src/environments/`)
 
-- `src/environments/environment.development.ts`:
-  - `production: false`, `useMocks: true`, `apiUrl: 'http://localhost:8080/api'`
-- `src/environments/environment.ts`:
-  - `production: true`, `useMocks: false`, `apiUrl: 'https://api.seudominio.com/api'`
+- `src/environments/environment.development.ts` (usado automaticamente no `ng serve` via `fileReplacements`):
+  - `production: false`, `apiUrl: 'http://localhost:8080/api'`
+- `src/environments/environment.ts` (produção):
+  - `production: true`, `apiUrl: 'https://api.seudominio.com/api'`
+
+---
 
 ## 4. Contratos de Dados (`src/app/core/models/`)
 
-### 4.1 `transaction.model.ts`
+Todos os modelos espelham exatamente os `Response` e `Request` DTOs do backend Java (`Long` ➔ `number`, `LocalDate` ➔ `string` no formato ISO `YYYY-MM-DD`).
+
+### 4.1 `dashboard.model.ts`
+
+```ts
+export interface DashboardSummary {
+  checkingTotal: number;
+  savingsTotal: number;
+  incomeTotal: number;
+  expenseTotal: number;
+}
+```
+
+### 4.2 `transaction.model.ts`
 
 ```ts
 export type TransactionType = 'income' | 'expense';
 export type TransactionFilter = 'all' | TransactionType;
 
 export interface Transaction {
-  id: string;
-  date: string; // Formato DD/MM
+  id: number;
+  transactionDate: string; // YYYY-MM-DD
   description: string;
-  account: string; // Nome da conta vinculada
-  amount: number; // Valor absoluto positivo
+  accountId: number;
+  accountName: string;
+  amount: number;
+  type: TransactionType;
+}
+
+export interface TransactionRequest {
+  transactionDate: string; // YYYY-MM-DD
+  description: string;
+  accountId: number;
+  amount: number;
   type: TransactionType;
 }
 ```
 
-### 4.2 `account.model.ts`
+### 4.3 `account.model.ts`
 
 ```ts
 export type AccountType = 'checking' | 'savings' | 'investment' | 'other';
 
 export interface Account {
-  id: string;
+  id: number;
   name: string;
   type: AccountType;
-  balance?: number; // Saldo inicial opcional
-  details?: string;
+  balance?: number | null; // Saldo inicial opcional
+  currentBalance: number; // Saldo calculado no backend (balance + entradas - saídas)
+  details?: string | null;
+}
+
+export interface AccountRequest {
+  name: string;
+  type: AccountType;
+  balance?: number | null;
+  details?: string | null;
 }
 ```
 
-### 4.3 `reserve.model.ts`
+### 4.4 `reserve.model.ts`
 
 ```ts
 export type ReserveBarTone = 'default' | 'rose' | 'ouro';
 
 export interface Reserve {
-  id: string;
+  id: number;
   name: string;
-  kpiAmount?: number;
-  targetAmount?: number;
-  sixMonthsTarget?: number;
-  twelveMonthsTarget?: number;
-  progressPercent?: number; // Fallback para registros sem meta numérica
-  barTone?: ReserveBarTone;
-  subtitle?: string;
+  kpiAmount?: number | null;
+  targetAmount?: number | null;
+  sixMonthsTarget?: number | null;
+  twelveMonthsTarget?: number | null;
+  progressPercent?: number | null; // Calculado no servidor
+  barTone: ReserveBarTone;
+  subtitle?: string | null;
+}
+
+export interface ReserveRequest {
+  name: string;
+  kpiAmount?: number | null;
+  targetAmount?: number | null;
+  sixMonthsTarget?: number | null;
+  twelveMonthsTarget?: number | null;
+  barTone: ReserveBarTone;
+  subtitle?: string | null;
 }
 ```
 
-### 4.4 `financing.model.ts`
+### 4.5 `financing.model.ts`
 
 ```ts
 export interface Financing {
-  id: string;
+  id: number;
   name: string;
   amount: number;
-  details: string;
+  details?: string | null;
+}
+
+export interface FinancingRequest {
+  name: string;
+  amount: number;
+  details?: string | null;
 }
 ```
 
-### 4.5 `reconciliation.model.ts`
+### 4.6 `reconciliation.model.ts`
 
 ```ts
+export type ReconciliationStatus = 'pending' | 'reconciled' | 'ignored';
+
 export interface Reconciliation {
-  id: string;
-  date: string; // Formato DD/MM
+  id: number;
+  itemDate: string; // YYYY-MM-DD
   description: string;
   amount: number;
-  categoryHint: string;
+  categoryHint?: string | null;
+  status: ReconciliationStatus;
+  transactionId?: number | null;
 }
 ```
 
-## 5. Serviços e Regras de Negócio (`src/app/core/services/`)
+---
 
-Todos os serviços utilizam o decorator **`@Service()`** (Angular 22), encapsulam o estado em `signal()` privado, expõem leitura via `.asReadonly()`, derivam indicadores com `computed()` e sincronizam automaticamente com o `localStorage` via `effect()`.
+## 5. Serviços e Integração HTTP (`src/app/core/services/`)
 
-### 5.1 `TransactionsService` (`transactions.ts`)
+Todos os serviços utilizam o decorator **`@Service()`** (Angular 22), injetam `HttpClient`, convertem os `Observable`s com `firstValueFrom`, encapsulam o estado em `signal()` privado e expõem leitura via `.asReadonly()`.
 
-- **Chave `localStorage`:** `my-finances:transactions`
+### 5.1 `DashboardService` (`dashboard.ts`)
+
+- **Endpoint base:** `${environment.apiUrl}/dashboard`
+- **Sinal exposto:** `summary` (`DashboardSummary`)
+- **Operação:** `loadSummary()` (`GET /api/dashboard/summary`)
+
+### 5.2 `TransactionsService` (`transactions.ts`)
+
+- **Endpoint base:** `${environment.apiUrl}/transactions`
+- **Dependências:** `HttpClient`, `AccountsService`, `DashboardService`
 - **Sinais expostos:** `transactions`, `isModalOpen`, `editingTransaction`
-- **Computeds:** `incomeTotal`, `expenseTotal`, `monthlyBalance` (`incomeTotal - expenseTotal`)
-- **Operações:** `openNewModal()`, `openEditModal(tx)`, `closeNewModal()`, `addTransaction(input)`, `updateTransaction(id, input)`, `removeTransaction(id)`, `resetDemoData()`
+- **Operações:**
+  - `loadTransactions()` (`GET /api/transactions`)
+  - `openNewModal()`, `openEditModal(tx)`, `closeNewModal()`
+  - `addTransaction(input)` (`POST /api/transactions` + atualização sincronizada)
+  - `updateTransaction(id, input)` (`PUT /api/transactions/{id}` + atualização sincronizada)
+  - `removeTransaction(id)` (`DELETE /api/transactions/{id}` + atualização sincronizada)
+  - `refreshAll()`: recarrega em paralelo `loadTransactions()`, `accountsService.loadAccounts()` e `dashboardService.loadSummary()`.
 
-### 5.2 `AccountsService` (`accounts.ts`)
+### 5.3 `AccountsService` (`accounts.ts`)
 
-- **Chave `localStorage`:** `my-finances:accounts`
-- **Dependência:** injeta `TransactionsService`
-- **Sinais e Computeds:**
-  - `accounts`
-  - `balancesByAccount`: calcula `(account.balance ?? 0) + entradas - saídas` por conta a partir de `transactionsService.transactions()`
-  - `checkingTotal`: soma dos saldos calculados de contas `type === 'checking'`
-  - `savingsTotal`: soma dos saldos calculados de contas `type === 'savings' || type === 'investment'`
-- **Operações:** `addAccount(input)`, `updateAccount(id, input)`, `removeAccount(id)`, `resetDemoData()`, além de `normalizeAccount()` no carregamento para compatibilidade com estruturas anteriores salvas no `localStorage`.
+- **Endpoint base:** `${environment.apiUrl}/accounts`
+- **Dependências:** `HttpClient`, `DashboardService`
+- **Sinal exposto:** `accounts`
+- **Operações:**
+  - `loadAccounts()` (`GET /api/accounts`)
+  - `addAccount(input)` (`POST /api/accounts` + recarrega contas e resumo do dashboard)
+  - `updateAccount(id, input)` (`PUT /api/accounts/{id}` + recarrega contas e resumo)
+  - `removeAccount(id)` (`DELETE /api/accounts/{id}` + recarrega contas e resumo)
 
-### 5.3 `ReservesService` (`reserves.ts`)
+### 5.4 `ReservesService` (`reserves.ts`)
 
-- **Chave `localStorage`:** `my-finances:reserves`
-- **Sinais expostos:** `reserves`
-- **Operações:** `addReserve(input)`, `updateReserve(id, input)`, `removeReserve(id)`, `resetDemoData()`
+- **Endpoint base:** `${environment.apiUrl}/reserves`
+- **Sinal exposto:** `reserves`
+- **Operações:** `loadReserves()`, `addReserve(input)`, `updateReserve(id, input)`, `removeReserve(id)` (`GET/POST/PUT/DELETE /api/reserves`)
 
-### 5.4 `FinancingService` (`financing.ts`)
+### 5.5 `FinancingService` (`financing.ts`)
 
-- **Chave `localStorage`:** `my-finances:financing`
-- **Sinais e Computeds:** `financings`, `totalAmount`
-- **Operações:** `addFinancing(input)`, `updateFinancing(id, input)`, `removeFinancing(id)`, `resetDemoData()`
+- **Endpoint base:** `${environment.apiUrl}/financings`
+- **Sinal exposto:** `financings`
+- **Operações:** `loadFinancings()`, `addFinancing(input)`, `updateFinancing(id, input)`, `removeFinancing(id)` (`GET/POST/PUT/DELETE /api/financings`)
 
-### 5.5 `ReconciliationService` (`reconciliation.ts`)
+### 5.6 `ReconciliationService` (`reconciliation.ts`)
 
-- **Chave `localStorage`:** `my-finances:reconciliation`
-- **Sinais expostos:** `pendingItems`
-- **Operações:** `addImportedItems(inputs)`, `markResolved(id)`, `resetDemoData()`
+- **Endpoint base:** `${environment.apiUrl}/reconciliations`
+- **Dependências:** `HttpClient`, `TransactionsService`, `AccountsService`, `DashboardService`
+- **Sinal exposto:** `pendingItems`
+- **Operações:**
+  - `loadPending()` (`GET /api/reconciliations`)
+  - `importCsv(file: File)` (`POST /api/reconciliations/import` com `FormData` contendo campo `file`)
+  - `resolve(id, accountId, type)` (`POST /api/reconciliations/{id}/resolve` + recarrega pendências, transações, contas e dashboard)
+  - `ignore(id)` (`POST /api/reconciliations/{id}/ignore` + recarrega pendências)
 
-## 6. Utilitário de Importação CSV (`src/app/core/utils/csv-reconciliation-parser.ts`)
+---
 
-A função pura `parseReconciliationCsv(csvText: string): Omit<Reconciliation, 'id'>[]`:
+## 6. Upload e Processamento de Extratos na Conciliação
 
-- Remove BOM UTF-8 (`\uFEFF`) gerado por exportações do Excel.
-- Detecta automaticamente o delimitador por linha (`;` ou `,`) respeitando campos entre aspas (`"..."`).
-- Ignora cabeçalhos e linhas inválidas/zeradas.
-- Converte valores monetários em formato brasileiro (`R$ 1.250,50`, `-28,50`) ou internacional (`-24.90`, `120.00`) para `number`.
-- Normaliza datas `YYYY-MM-DD`, `DD/MM/YYYY` e `DD/MM` para `DD/MM`.
-- Infere `categoryHint` pelo sinal (`CSV · Sugestão: Saída` para negativos e `CSV · Sugestão: Entrada` para positivos).
+O parsing deixou de rodar localmente no navegador (`core/utils/` foi removido) e passou para o backend (`StatementReconciliationParser` no Spring Boot):
+
+- O `<input type="file" accept=".xlsx,.csv,.pdf">` envia o arquivo diretamente via `FormData` para `/api/reconciliations/import`.
+- O backend processa tanto planilhas **`.xlsx`** (ex.: fatura direta do Itaú, via Apache POI) quanto **`.csv`**, identificando automaticamente cabeçalhos e colunas e ignorando resumos/avisos.
+- Em caso de erro (como envio de `.pdf`, ainda não suportado), o componente `Reconciliation` lê `HttpErrorResponse.error.message` retornado pelo `GlobalExceptionHandler` e exibe o feedback visual ao usuário.
+
+---
 
 ## 7. Roteamento e Páginas (`src/app/app.routes.ts` e `src/app/pages/`)
 
-| Rota              | Componente       | Funcionalidades Técnicas                                                                                                                                                                                        |
-| :---------------- | :--------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/dashboard`      | `Dashboard`      | Exibe 4 KPIs reativos (`Saldo em Conta Corrente`, `Poupança`, `Entradas`, `Saídas`) via `computed()`.                                                                                                           |
-| `/transactions`   | `Transactions`   | Listagem reativa, filtros combinados (tipo + busca textual + conta), abertura do modal em criação/edição e exclusão por linha.                                                                                  |
-| `/accounts`       | `Accounts`       | CRUD completo com Reactive Forms (`NonNullableFormBuilder`), exibição do saldo calculado por movimentações e categorização por `AccountType`.                                                                   |
-| `/reserves`       | `Reserves`       | CRUD completo com cálculo automático de progresso (`getProgressInfo`: degrau de 6 meses ➔ 12 meses ➔ meta geral ➔ fallback) e barras temáticas (`default`, `rose`, `ouro`).                                     |
-| `/financing`      | `Financing`      | CRUD completo de contratos com Reactive Forms e estado vazio restaurável.                                                                                                                                       |
-| `/reconciliation` | `Reconciliation` | Leitura assíncrona de `.csv` (`file.text()`), aviso informativo para `.pdf`, seletor de conta de destino por pendência, classificação (`+ Entrada`, `- Saída`, `Ignorar`) e restauração de pendências de teste. |
+| Rota              | Componente       | Funcionalidades Técnicas                                                                                                                                                                                                        |
+| :---------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/dashboard`      | `Dashboard`      | Carrega `DashboardService.loadSummary()` em `ngOnInit()` e exibe os 4 KPIs (`Saldo em Conta Corrente`, `Poupança`, `Entradas`, `Saídas`) via `computed()`.                                                                      |
+| `/transactions`   | `Transactions`   | Listagem reativa do MySQL, formatação de `transactionDate` com `DatePipe` (`dd/MM/yyyy`, timezone `UTC`), filtros combinados (tipo + busca textual + `accountId`), edição via `NewTransactionModal` e exclusão.                 |
+| `/accounts`       | `Accounts`       | CRUD completo com `ReactiveFormsModule`, exibição do `currentBalance` calculado pelo servidor, categorização por `AccountType` e tratamento visual de erro ao tentar excluir conta com lançamentos vinculados (`409 Conflict`). |
+| `/reserves`       | `Reserves`       | CRUD completo com `progressPercent` calculado pelo backend, exibição da legenda de degrau (`6 meses` / `12 meses` / `meta geral`), checagens `!= null` para valores anuláveis e barras temáticas (`default`, `rose`, `ouro`).   |
+| `/financing`      | `Financing`      | CRUD completo de contratos com `ReactiveFormsModule`.                                                                                                                                                                           |
+| `/reconciliation` | `Reconciliation` | Upload multipart `.xlsx`/`.csv`/`.pdf`, feedback de importação, seletor de conta de destino por `accountId`, formatação de `itemDate` com `DatePipe` (`UTC`), ações `+ Entrada`, `- Saída` e `Ignorar`.                         |
 
 ### Componente Compartilhado: `NewTransactionModal` (`src/app/shared/components/new-transaction-modal/`)
 
 - Renderizado condicionalmente em `app.html` (`@if (isModalOpen())`).
-- Suporta modo **criação** e **edição**, convertendo datas entre `DD/MM` e `YYYY-MM-DD` (`<input type="date">`).
-- Popula as opções de conta dinamicamente via `AccountsService`, preservando nomes legados durante edição (`accountOptions`).
+- Suporta modo **criação** e **edição** utilizando `transactionDate` no formato ISO (`YYYY-MM-DD`, nativo do `<input type="date">`) e `accountId` (`[ngValue]="account.id"`).
+- Usa `effect()` no construtor para selecionar automaticamente a primeira conta assim que o carregamento assíncrono de `AccountsService` conclui.
+- Aguarda a conclusão da requisição HTTP (`await`) antes de fechar o modal.
+
+---
 
 ## 8. Comandos de Verificação
 
 ```powershell
-# Executar servidor local
+# Executar servidor local (http://localhost:4200/)
 ng serve
 
-# Executar todos os testes unitários uma única vez
+# Executar testes unitários
 ng test --watch=false
 
 # Gerar build de produção em dist/
